@@ -1,0 +1,36 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Boutique</title><style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 Arial,sans-serif;color:#222;background:#f6f7f9}
+header{position:sticky;top:0;display:flex;align-items:center;gap:16px;padding:12px 20px;background:#fff;border-bottom:1px solid #ddd}
+header nav{display:none;gap:20px;margin-left:auto}header nav a{color:#333}
+.burger{margin-left:auto;background:none;border:0;padding:8px;line-height:0}
+main{max-width:1160px;margin:0 auto;padding:20px}h1{font-size:clamp(24px,4vw,40px);margin:12px 0}
+.tags{display:flex;flex-wrap:wrap;gap:8px}.tag{background:#e6ecff;color:#123;padding:4px 12px;border-radius:99px}
+.grid{display:grid;grid-template-columns:1fr;gap:16px;margin:24px 0}
+.card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:16px;overflow:hidden}
+.card img{width:100%;height:auto;display:block}.row{display:flex;justify-content:space-between;align-items:center}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 16px;border:0;border-radius:8px;background:#0055ff;color:#fff;font:600 16px Arial}
+.ghost{background:#fff;color:#0055ff;border:2px solid #0055ff}label{display:block;margin:16px 0 4px}
+input[type=email]{width:100%;padding:10px;border:1px solid #999;border-radius:6px;font:16px Arial}
+.check{display:flex;gap:8px;align-items:center}.check label{margin:0}
+.spin{width:20px;height:20px;border:3px solid #ccc;border-top-color:#0055ff;border-radius:50%;animation:s 1s linear infinite}@keyframes s{to{transform:rotate(1turn)}}
+footer{padding:20px;background:#222;color:#eee}footer a{color:#9cf}
+@media(min-width:768px){.grid{grid-template-columns:1fr 1fr}header nav{display:flex}.burger{display:none}}
+@media(min-width:1024px){.grid{grid-template-columns:repeat(3,1fr)}}
+</style></head><body>
+<header><svg id="logo" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="15" fill="#0055ff"/><path d="M9 17l5 5 9-12" stroke="#fff" stroke-width="3" fill="none"/></svg><strong>Boutique</strong>
+<nav><a href="#a">Produits</a><a href="#b">Aide</a><a href="#c">Compte</a></nav>
+<button class="burger" aria-label="Menu"><svg width="24" height="24" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18" stroke="#222" stroke-width="2"/></svg></button></header>
+<main><h1>Nos meilleurs produits de la saison</h1>
+<p class="intro">Une sélection de produits choisis avec soin, livrés en 48 heures partout en France, avec un retour gratuit pendant trente jours.</p>
+<div class="tags"><span class="tag">Nouveautés</span><span class="tag">Promotions</span><span class="tag">Livraison offerte</span><span class="tag">Fabriqué en France</span><span class="tag">Stock limité</span></div>
+<section class="grid" id="grid"></section>
+<form><label for="mail">Adresse e-mail</label><input id="mail" type="email" placeholder="vous@exemple.fr">
+<p class="check"><input type="checkbox" id="ok"><label for="ok">Recevoir les offres</label></p>
+<button type="button" class="btn" id="pay"><svg class="lock" width="20" height="20" viewBox="0 0 20 20"><rect x="3" y="9" width="14" height="9" rx="2" fill="#fff"/><path d="M6 9V6a4 4 0 018 0v3" stroke="#fff" stroke-width="2" fill="none"/></svg><span>Payer</span></button></form>
+<div class="spin"></div></main>
+<footer>Besoin d'aide ? <a href="#d">Contactez-nous</a></footer>
+<script>
+const art=c=>"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="200"><rect width="400" height="200" fill="#dde"/><circle cx="200" cy="100" r="70" fill="${c}"/></svg>`);
+document.getElementById("grid").innerHTML=[["Lampe","49 €","#e63"],["Chaise","89 €","#3a6"],["Table","199 €","#63c"]].map(([n,p,c])=>`<article class="card"><img alt="${n}" src='${art(c)}'><div class="row"><h2>${n}</h2><span class="price">${p}</span></div><button class="btn ghost">Ajouter</button></article>`).join("");
+</script></body></html>
