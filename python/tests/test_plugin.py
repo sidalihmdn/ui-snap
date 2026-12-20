@@ -34,6 +34,7 @@ def project(pytester, monkeypatch):
         pytester.makepyfile(test_pay=TEST % (date, color))
         return pytester.runpytest_subprocess("-p", "no:cacheprovider", *args)
     run.path = pytester.path
+    run.pytester = pytester
     run.env = monkeypatch
     return run
 
@@ -55,6 +56,40 @@ def test_create_compare_fail_update(project):
     project(color="#ff0000").assert_outcomes(passed=1)
     used = reference.read_text()
     assert all(f.stem in used for f in (reference.parent / "panier").glob("*.png"))
+
+
+def test_accept_only_what_was_chosen(project, capsys):
+    from uisnap.cli import main
+    project()
+    reference = project.path / "__ui__/web-chromium/panier.json"
+    two_changes = TEST.replace("<h1>Panier", "<h1 style=\"color:#c00\">Panier")
+
+    def run():
+        project.path.joinpath("test_pay.py").write_text(two_changes % ("lundi", "#ff0000"))
+        return project.pytester.runpytest_subprocess("-p", "no:cacheprovider")
+    run().assert_outcomes(failed=1)
+    main(["accept", "panier", "#FF0000", "--report", str(project.path / "ui-report")])
+    assert "2 restante(s)" in capsys.readouterr().out
+    after = run()
+    after.assert_outcomes(failed=1)
+    after.stdout.fnmatch_lines(["*Panier*#CC0000*"])
+    after.stdout.no_fnmatch_line("*#FF0000*")
+    main(["accept", "panier", "#CC0000", "--report", str(project.path / "ui-report")])
+    run().assert_outcomes(passed=1)
+    assert reference.exists()
+
+
+def test_accept_refuses_to_hide_a_missing_element(project):
+    from uisnap.cli import main
+    project()
+    reference = project.path / "__ui__/web-chromium/panier.json"
+    original = reference.read_text()
+    broken = TEST.replace("<h1>Panier</h1>", "")
+    project.path.joinpath("test_pay.py").write_text(broken % ("lundi", "#ff0000"))
+    project.pytester.runpytest_subprocess("-p", "no:cacheprovider").assert_outcomes(failed=1)
+    with pytest.raises(SystemExit, match="Rien n'a été accepté"):
+        main(["accept", "panier", "Payer", "--report", str(project.path / "ui-report")])
+    assert reference.read_text() == original
 
 
 def test_missing_reference_fails_in_ci(project):

@@ -1,0 +1,12 @@
+{
+  "name": "uisnap-e2e",
+  "private": true,
+  "description": "Appium server and drivers used to test the native adapter on real simulators",
+  "scripts": {
+    "appium": "appium --address 127.0.0.1"
+  },
+  "devDependencies": {
+    "appium": "^3.9.1",
+    "appium-xcuitest-driver": "^12.22.8"
+  }
+}

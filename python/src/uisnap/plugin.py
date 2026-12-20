@@ -10,13 +10,14 @@ import pytest
 from . import report
 from .capture import UnstableScreen, capture
 from .compare import compare
+from .native import capture_native, is_native, platform_of
 from .store import Store
 
 
 def pytest_addoption(parser):
     parser.addoption("--ui-update", action="store_true", help="Replace the UI references with the current screens")
     parser.addini("ui_widths", "Screen widths to check, in CSS pixels", type="args", default=[])
-    parser.addini("ui_breakpoints", "Widths where the layout changes", type="args", default=["768", "1024"])
+    parser.addini("ui_breakpoints", "Widths where the layout changes", type="args", default=[])
 
 
 class UISnapshot:
@@ -26,21 +27,41 @@ class UISnapshot:
         self.breakpoints = [int(b) for b in config.getini("ui_breakpoints")]
         self.root = test_file.parent / "__ui__"
         self.reports = config.rootpath / "ui-report"
+        if test_file.parent.is_relative_to(config.rootpath):
+            self.reports /= test_file.parent.relative_to(config.rootpath)
 
     def check(self, page, name, ignore=(), widths=None):
-        """Compare the page with its reference at every width, then fail once with all the issues."""
+        """Compare the screen with its reference at every width, then fail once with all the issues.
+
+        `page` is a Playwright page, or an Appium driver on a native app. With Appium, `ignore` lists
+        accessibility ids or resource ids, and the screen size is the one of the device.
+        """
         __tracebackhide__ = True
-        browser = page.context.browser
-        kind = browser.browser_type.name if browser else "chromium"
-        env = {"os": platform.system(), "browser": f"{kind} {browser.version if browser else '?'}"}
-        store = Store(self.root / f"web-{kind}", name)
-        initial = page.viewport_size
+        native = is_native(page)
+        if native:
+            if widths:
+                raise ValueError("widths n'existe pas sur une app native : lancer le test sur un autre appareil.")
+            folder = platform_of(page)
+            env = {"os": f"{folder} {page.capabilities.get('platformVersion', '?')}"}
+        else:
+            browser = page.context.browser
+            kind = browser.browser_type.name if browser else "chromium"
+            folder = f"web-{kind}"
+            env = {"os": platform.system(), "browser": f"{kind} {browser.version if browser else '?'}"}
+        take = capture_native if native else capture
+        # Usual limits: phone / tablet / desktop on the web, window size classes on mobile.
+        breakpoints = self.breakpoints or ([600, 840] if native else [768, 1024])
+        store = Store(self.root / folder, name)
+        pending = Store(self.reports / folder / "pending", name)
+        pending.delete()
+        pending.captures.clear()
+        initial = None if native else page.viewport_size
         failures = []
         try:
-            for width in widths or self.widths or [None]:
+            for width in [None] if native else widths or self.widths or [None]:
                 if width and initial:
                     page.set_viewport_size({"width": width, "height": initial["height"]})
-                failures += self._check_one(page, store, name, kind, env, ignore)
+                failures += self._check_one(lambda: take(page, ignore), store, pending, name, env, breakpoints)
         finally:
             if initial:
                 page.set_viewport_size(initial)
@@ -49,26 +70,27 @@ class UISnapshot:
                 failures.append(f"Attention : référence créée avec {store.env}, test lancé avec {env}. Le rendu peut différer.")
             pytest.fail("\n".join(failures), pytrace=False)
 
-    def _check_one(self, page, store, name, kind, env, ignore):
-        current = capture(page, ignore)
-        reference = store.nearest(current.width, self.breakpoints)
+    def _check_one(self, take, store, pending, name, env, breakpoints):
+        current = take()
+        reference = store.nearest(current, breakpoints)
         if self.update or reference is None:
             if not self.update and os.environ.get("CI"):
-                return [f"{name} à {current.width} px : aucune référence. La créer avec --ui-update."]
-            again = capture(page, ignore)
+                return [f"{name} à {current.key} px : aucune référence. La créer avec --ui-update."]
+            again = take()
             moving = compare(current, again, current.images.get)
             if moving:
                 raise UnstableScreen("Écran instable, à figer ou à passer dans ignore=[...] :\n"
                                      + "\n".join(f"  - {i.message}" for i in moving))
             store.save(current, env)
             if not self.update:
-                warnings.warn(f"Référence créée pour {name} à {current.width} px : à relire avant commit", stacklevel=3)
+                warnings.warn(f"Référence créée pour {name} à {current.key} px : à relire avant commit", stacklevel=3)
             return []
         issues = compare(reference, current, store.load_image)
         if not issues:
             return []
-        path = self.reports / f"web-{kind}" / f"{name}-{current.width}.html"
-        title = f"{name} à {current.width} px (référence : {reference.width} px)"
+        pending.save(current, {**env, "reference": str(store.path.parent)})
+        path = pending.path.parent.parent / f"{name}-{current.key}.html"
+        title = f"{name} à {current.key} px (référence : {reference.key} px)"
         report.write(path, title, issues, store.load_image, current)
         return [f"{title} : {len(issues)} anomalie(s)", *(f"  - {i.message}" for i in issues), f"  Rapport : {path}"]
 

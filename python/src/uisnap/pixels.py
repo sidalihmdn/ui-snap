@@ -17,8 +17,13 @@ def delta_e(a, b) -> float:
     return float(np.linalg.norm(lab(a[:3]) - lab(b[:3])))
 
 
-def mismatch(a: Image.Image, b: Image.Image, radius=1, threshold=32) -> int:
-    """Count pixels of one image with no counterpart within `radius` pixels in the other."""
+def mismatch(a: Image.Image, b: Image.Image, radius=1, threshold=32, blur=False) -> int:
+    """Count pixels of one image with no counterpart within `radius` pixels in the other.
+
+    `blur` cancels sub-pixel positioning, which spreads a thin line over two pixels.
+    """
+    if blur:
+        a, b = (im.filter(ImageFilter.BoxBlur(1)) for im in (a, b))
     size = 2 * radius + 1
 
     def outside(x, y):
@@ -30,18 +35,44 @@ def mismatch(a: Image.Image, b: Image.Image, radius=1, threshold=32) -> int:
     return int((outside(a, b) | outside(b, a)).sum())
 
 
+def palette(image):
+    """Distinct colors and their pixel counts: an interface has few, so later steps stay cheap."""
+    counts, colors = zip(*image.getcolors(image.width * image.height))
+    return np.array(colors, dtype=np.uint8), np.array(counts)
+
+
 def dominant(image):
     """Most frequent color and the share of pixels close to it."""
-    pixels = np.asarray(image).reshape(-1, 3)
-    codes = (pixels >> 3).astype(np.int32) @ np.array([1024, 32, 1])
-    color = np.median(pixels[codes == np.bincount(codes).argmax()], axis=0)
+    colors, counts = palette(image)
+    codes = (colors >> 3).astype(np.int32) @ np.array([1024, 32, 1])
+    group = codes == np.bincount(codes, weights=counts).argmax()
+    color = colors[group][counts[group].argmax()]
     return color, share(image, color)
 
 
+def _far(colors, color):
+    return np.linalg.norm(lab(colors) - lab(color), axis=-1)
+
+
 def share(image, color, limit=3.0) -> float:
-    return float((np.linalg.norm(lab(np.asarray(image)) - lab(color), axis=-1) <= limit).mean())
+    colors, counts = palette(image)
+    return float(counts[_far(colors, color) <= limit].sum() / counts.sum())
 
 
 def ink(image, background) -> int:
     """Number of pixels that clearly stand out from the background: the drawing itself."""
-    return int((np.linalg.norm(lab(np.asarray(image)) - lab(background), axis=-1) > 15).sum())
+    colors, counts = palette(image)
+    return int(counts[_far(colors, background) > 15].sum())
+
+
+def ink_color(image, background):
+    """Color of the drawing, read on its most contrasted quarter, where strokes are solid."""
+    colors, counts = palette(image)
+    far = _far(colors, background)
+    drawn = far > 15
+    if counts[drawn].sum() <= 20:
+        return None
+    order = np.argsort(-far[drawn])
+    colors, counts = colors[drawn][order], counts[drawn][order]
+    solid = np.cumsum(counts) - counts < counts.sum() / 4
+    return colors[solid][counts[solid].argmax()]

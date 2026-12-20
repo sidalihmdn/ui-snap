@@ -98,10 +98,9 @@
     }
     return r[2] > r[0] ? { text: clean(nodes.map((n) => n.data).join(" ")), rect: r, lines } : null;
   };
-  const pseudo = (el) => ["::before", "::after"].some((p) => {
-    const c = getComputedStyle(el, p).content;
-    return c !== "none" && c !== "normal" && c !== '""';
-  });
+  // Icon fonts draw a character in a pseudo-element.
+  const pseudo = (el) => ["::before", "::after"].map((p) => getComputedStyle(el, p).content)
+    .filter((c) => c !== "none" && c !== "normal" && c !== '""').join("");
 
   const items = [], nodes = [];
   const ignored = new Set(ignoreSelectors.flatMap((s) => [...document.querySelectorAll(s)]));
@@ -163,7 +162,7 @@
           item.checked = !!el.checked;
         }
         if (kind === "image") {
-          item.src = asset(tag === "img" ? el.currentSrc || el.src : tag === "svg" ? "" : bgImage.match(/url\("?(.*?)"?\)/)?.[1]);
+          item.src = asset(tag === "img" ? el.currentSrc || el.src : tag === "svg" ? "" : bgImage.match(/url\("?(.*?)"?\)/)?.[1]) || pseudo(el);
           if (tag === "img") {
             item.broken = el.complete && !el.naturalWidth;
             if (el.naturalWidth && el.naturalHeight && s.objectFit === "fill")
@@ -274,7 +273,8 @@
     items[i].coveredBy = clean(top.getAttribute("data-testid") || top.id || top.innerText).slice(0, 40) || top.tagName.toLowerCase();
   });
 
+  const page = [viewW, Math.max(document.documentElement.scrollHeight, viewH)];
   window.scrollTo({ left: scroll0[0], top: scroll0[1], behavior: "instant" });
   for (const a of restart) a.play();
-  return { width: window.innerWidth, items, masks };
+  return { width: window.innerWidth, items, masks, page };
 }

@@ -3,13 +3,33 @@ name = "uisnap"
 version = "0.1.0"
 description = "Structural and visual UI regression checks that survive screen size changes"
 requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Sid-Ali Hamdane" }]
+keywords = ["visual-regression", "visual-testing", "snapshot-testing", "ui-testing", "screenshot", "playwright", "appium", "pytest", "ios", "android"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: Pytest",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Topic :: Software Development :: Testing",
+]
 dependencies = ["numpy>=1.26", "pillow>=10"]
+
+[project.optional-dependencies]
+appium = ["Appium-Python-Client>=4"]
+
+[project.urls]
+Repository = "https://github.com/sidalihmdn/ui-snap"
+Issues = "https://github.com/sidalihmdn/ui-snap/issues"
+
+[project.scripts]
+uisnap = "uisnap.cli:main"
 
 [project.entry-points.pytest11]
 uisnap = "uisnap.plugin"
 
 [dependency-groups]
-dev = ["pytest>=8", "pytest-xdist>=3", "playwright>=1.50"]
+dev = ["pytest>=8", "pytest-xdist>=3", "playwright>=1.50", "Appium-Python-Client>=4"]
 
 [build-system]
 requires = ["hatchling"]

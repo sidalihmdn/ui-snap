@@ -5,3 +5,5 @@ dist/
 .pytest_cache/
 ui-report/
 .DS_Store
+node_modules/
+e2e/ios/build/
