@@ -27,7 +27,11 @@ For native apps:
 pip install "uisnap[appium] @ git+https://github.com/sidalihmdn/ui-snap#subdirectory=python"
 ```
 
-## Use it in a pytest project
+The package is both a pytest plugin and a plain Python library.
+
+## Use it with pytest
+
+The `ui_snapshot` fixture is available as soon as the package is installed.
 
 ```python
 def test_checkout(page, ui_snapshot):
@@ -55,6 +59,30 @@ ui_breakpoints = ["768", "1024"]     # widths where your layout changes
 - **One intended change**: `uisnap accept checkout "#0055FF"` accepts only the issues of the last failure whose message contains this text (element name, color) or whose `data-testid` matches. The command refuses if another issue would be hidden.
 - **Many intended changes**: `pytest --ui-update`, then review the Git diff. This accepts **every** difference in the tests you run.
 - **Failure**: a before/after HTML report is written to `ui-report/`.
+
+## Use it as a library
+
+Same checks without pytest: in a script, `unittest`, `behave`...
+
+```python
+from playwright.sync_api import sync_playwright
+from uisnap import UIRegression, UISnap
+
+snap = UISnap("snapshots", reports="ui-report", widths=[390, 1280])  # update=True replaces the references
+
+with sync_playwright() as p:
+    page = p.chromium.launch().new_page()
+    page.goto("http://localhost:3000/checkout")
+    try:
+        snap.check(page, "checkout")
+    except UIRegression as error:  # an AssertionError
+        for issue in error.issues:
+            print(issue.code, issue.message)
+```
+
+The first call creates the reference and emits a warning. An Appium driver works in place of `page`. A screen that never stops moving raises `UnstableScreen`.
+
+## How references are chosen
 
 A width that was never captured is compared with the closest reference between the same breakpoints, so `ui_breakpoints` must match your CSS.
 

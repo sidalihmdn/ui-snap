@@ -60,8 +60,8 @@ def _screenshot(driver, masks, screen):
     density = shot.width / screen[0]
     draw = ImageDraw.Draw(shot)
     for l, t, r, b in masks:
+        l, t, r, b = (round(v * density) for v in (l, t, r, b))
         if r > l and b > t:
-            l, t, r, b = (round(v * density) for v in (l, t, r, b))
             draw.rectangle([l, t, r - 1, b - 1], fill=(255, 0, 255))  # Pillow paints the last row and column too
     return shot
 

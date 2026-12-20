@@ -83,8 +83,9 @@ def _shoot(page, data) -> Capture:
         shot = Image.open(io.BytesIO(png)).convert("RGB")
         draw = ImageDraw.Draw(shot)
         for l, t, r, b in data["masks"]:
+            l, t, r, b = map(round, (l, t, r, b))
             if r > l and b > t:
-                draw.rectangle((l, t - top, r, b - top), fill=(255, 0, 255))
+                draw.rectangle((l, t - top, r - 1, b - top - 1), fill=(255, 0, 255))  # Pillow paints the last row and column too
         later = []
         for entry in todo:
             t, b, l, r, item = entry

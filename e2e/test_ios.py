@@ -15,6 +15,7 @@ import pytest
 from appium import webdriver
 from appium.options.ios import XCUITestOptions
 
+from uisnap import UIRegression, UISnap
 from uisnap.compare import compare
 from uisnap.native import capture_native
 
@@ -101,3 +102,15 @@ def test_healthy_screen_raises_nothing(drivers, reference, udid):
 def test_bug_is_detected(drivers, reference, udid, bug):
     issues = compare(reference, show(drivers[udid], bug), reference.images.get)
     assert BUGS[bug] in {i.code for i in issues}, [i.message for i in issues]
+
+
+def test_reference_files_work_on_a_device(drivers, tmp_path):
+    driver = drivers[DEVICES[0]]
+    show(driver)
+    UISnap(tmp_path / "refs", reports=tmp_path / "reports", update=True).check(driver, "shop")
+    snap = UISnap(tmp_path / "refs", reports=tmp_path / "reports")
+    snap.check(driver, "shop")
+    show(driver, "button-color")
+    with pytest.raises(UIRegression, match="#0054FF devenue #0066FF"):
+        snap.check(driver, "shop")
+    assert list((tmp_path / "reports/ios").glob("shop-*.html"))
